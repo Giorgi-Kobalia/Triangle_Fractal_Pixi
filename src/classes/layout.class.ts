@@ -1,133 +1,119 @@
-import { Container, Graphics, Ticker, Text } from "pixi.js";
-import { drawDot } from "../functions";
+import { Container, Graphics, Text } from "pixi.js";
+import type { Ticker } from "pixi.js";
+import { midpoint } from "../functions";
+import { Point } from "../types";
+import {
+  TRIANGLE_VERTICES,
+  BUTTON_POSITION,
+  AMOUNT_POSITION,
+  MAX_DOTS,
+  DOT_RADIUS,
+  DOT_COLOR,
+} from "../config";
 
 export class Layout {
   public container = new Container();
-  public bg = new Graphics();
-  public ticker = new Ticker();
-  public btn = new Text();
-  public amount = new Text();
 
-  public A = { x: 0, y: 600 };
-  public B = { x: 300, y: 0 };
-  public C = { x: 600, y: 600 };
+  private dots = new Graphics();
+  private button = new Text({
+    text: "START",
+    style: { fontSize: 48, fill: "gold" },
+  });
+  private amount = new Text({
+    text: "",
+    style: { fontSize: 30, fill: "gold" },
+  });
 
-  public start = this.A;
+  private ticker?: Ticker;
+  private readonly vertices: Point[] = [
+    TRIANGLE_VERTICES.A,
+    TRIANGLE_VERTICES.B,
+    TRIANGLE_VERTICES.C,
+  ];
 
-  public maximumDots = 20000;
-  public currentDots = 0;
-  public started = false;
+  private currentPoint: Point = TRIANGLE_VERTICES.A;
+  private currentDots = 0;
+  private running = false;
 
-  init() {
-    this.currentDots = 0;
-    this.start = this.A;
-    this.container.position.set(100, 30);
+  init(ticker: Ticker) {
+    this.ticker = ticker;
+    this.container.addChild(this.dots, this.button, this.amount);
 
-    this.drawInitialDots();
-    this.drawText();
-    this.drawAmount();
-
+    this.setupButton();
+    this.setupAmountText();
+    this.reset();
 
     this.ticker.add(this.tick, this);
   }
 
-  private tick() {
-    if (this.currentDots >= this.maximumDots) {
-      this.ticker.stop();
-      this.ticker.remove(this.tick, this);
-      return;
-    }
-
-    const nextPoint = this.defineNewPoint();
-
-    this.currentDots++;
-
-    if (nextPoint) {
-      this.drawNewPoint(this.start, nextPoint);
-      this.updateAmount();
-    }
+  destroy() {
+    this.ticker?.remove(this.tick, this);
+    this.container.destroy({ children: true });
   }
 
-  drawInitialDots() {
-    drawDot(this.container, this.A);
-    drawDot(this.container, this.B);
-    drawDot(this.container, this.C);
+  private setupButton() {
+    this.button.position.set(BUTTON_POSITION.x, BUTTON_POSITION.y);
+    this.button.anchor.set(0.5);
+    this.button.resolution = 2;
+    this.button.interactive = true;
+    this.button.cursor = "pointer";
+    this.button.on("pointerdown", () => this.handleButtonClick());
   }
 
-  drawText() {
-    this.btn = new Text({
-      text: `START`,
-      style: {
-        fontSize: 48,
-        fill: "gold",
-      },
-    });
-
-    this.btn.position.set(300, 680);
-    this.btn.anchor.set(0.5, 0.5);
-    this.container.addChild(this.btn);
-    this.btn.interactive = true;
-    this.btn.cursor = "pointer";
-    this.btn.resolution = 2;
-
-    this.btn.on("pointerdown", () => {
-      this.started = !this.started;
-      if (this.started) {
-        this.ticker.start();
-        this.btn.text = `RESET`;
-      } else {
-        this.destroy();
-        this.init();
-        this.btn.text = `START`;
-      }
-    });
-  }
-
-  drawAmount() {
-    this.amount = new Text({
-      text: `${this.currentDots}/${this.maximumDots}`,
-      style: {
-        fontSize: 30,
-        fill: "gold",
-      },
-    });
-
-    this.amount.position.set(300, 730);
-    this.amount.anchor.set(0.5, 0.5);
-    this.container.addChild(this.amount);
+  private setupAmountText() {
+    this.amount.position.set(AMOUNT_POSITION.x, AMOUNT_POSITION.y);
+    this.amount.anchor.set(0.5);
     this.amount.resolution = 2;
   }
 
-  updateAmount() {
-    this.amount.text = `${this.currentDots}/${this.maximumDots}`;
-  }
-
-  defineNewPoint() {
-    const randomNumber = Math.floor(Math.random() * 3) + 1;
-
-    if (randomNumber === 1) {
-      return this.A;
-    } else if (randomNumber === 2) {
-      return this.B;
-    } else if (randomNumber === 3) {
-      return this.C;
+  private handleButtonClick() {
+    if (this.running) {
+      this.reset();
+    } else {
+      this.running = true;
+      this.button.text = "RESET";
     }
   }
 
-  drawNewPoint(
-    startPoint: { x: number; y: number },
-    endPoint: { x: number; y: number }
-  ) {
-    const x = (startPoint.x + endPoint.x) / 2;
-    const y = (startPoint.y + endPoint.y) / 2;
+  private reset() {
+    this.running = false;
+    this.currentDots = 0;
+    this.currentPoint = this.vertices[0];
 
-    this.start = { x, y };
-    drawDot(this.container, this.start);
+    this.dots.clear();
+    this.vertices.forEach((vertex) => this.drawDot(vertex));
+
+    this.button.text = "START";
+    this.updateAmountText();
   }
 
-  destroy() {
-    this.ticker.stop();
-    this.ticker.remove(this.tick, this);
-    this.container.removeChildren();
+  private tick() {
+    if (!this.running) {
+      return;
+    }
+
+    if (this.currentDots >= MAX_DOTS) {
+      this.running = false;
+      return;
+    }
+
+    const target = this.pickRandomVertex();
+    this.currentPoint = midpoint(this.currentPoint, target);
+    this.drawDot(this.currentPoint);
+
+    this.currentDots++;
+    this.updateAmountText();
+  }
+
+  private pickRandomVertex(): Point {
+    return this.vertices[Math.floor(Math.random() * this.vertices.length)];
+  }
+
+  private drawDot(point: Point) {
+    this.dots.circle(point.x, point.y, DOT_RADIUS).fill(DOT_COLOR);
+  }
+
+  private updateAmountText() {
+    this.amount.text = `${this.currentDots}/${MAX_DOTS}`;
   }
 }

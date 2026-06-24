@@ -1,1 +1,1 @@
-export * from "./draw-dot.function";
+export * from "./midpoint.function";

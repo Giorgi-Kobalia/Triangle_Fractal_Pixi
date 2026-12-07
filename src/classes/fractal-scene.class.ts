@@ -82,6 +82,7 @@ export class FractalScene {
   private vertexHandles: VertexHandle[] = [];
   private draggingIndex: number | null = null;
   private currentColors: readonly number[] = [];
+  private currentScale = 1;
 
   constructor(app: Application, callbacks: FractalSceneCallbacks) {
     this.app = app;
@@ -138,8 +139,10 @@ export class FractalScene {
     this.app.stage.on("pointerup", this.handleStagePointerUp);
     this.app.stage.on("pointerupoutside", this.handleStagePointerUp);
     this.app.renderer.on("resize", this.handleResize);
+    window.visualViewport?.addEventListener("resize", this.handleResize);
 
     this.fitToScreen();
+    requestAnimationFrame(this.handleResize);
   }
 
   public clearDots(): void {
@@ -269,20 +272,40 @@ export class FractalScene {
     const screenH = this.app.screen.height;
     this.app.stage.hitArea = this.app.screen;
 
-    // Reserve vertical breathing room for top stats and bottom dock
-    const isCompact = screenW < 720;
-    const topMargin = isCompact ? 56 : 24;
-    const bottomMargin = isCompact ? 128 : 92;
-    const availableW = Math.max(200, screenW - 16);
-    const availableH = Math.max(200, screenH - topMargin - bottomMargin);
+    const isNarrow = screenW <= 640;
+    const isShortLandscape = screenH <= 520 && screenW > screenH;
+
+    const topEl = document.querySelector(".hud-top");
+    const bottomEl = document.querySelector(".hud-bottom");
+    const topRect = topEl?.getBoundingClientRect();
+    const bottomRect = bottomEl?.getBoundingClientRect();
+
+    // Only reserve full top bar height on narrow/short screens where it sits above the fractal
+    const topMargin =
+      (isNarrow || isShortLandscape) && topRect
+        ? Math.max(topRect.bottom + 8, 52)
+        : 24;
+
+    const bottomMargin = bottomRect
+      ? Math.max(screenH - bottomRect.top + 10, 72)
+      : isNarrow
+        ? 164
+        : 92;
+
+    const horizontalPad = isNarrow ? 12 : 16;
+    const availableW = Math.max(180, screenW - horizontalPad * 2);
+    const availableH = Math.max(180, screenH - topMargin - bottomMargin);
 
     const rawScale =
       Math.min(availableW / DESIGN_SIZE, availableH / DESIGN_SIZE) * FIT_PADDING;
     const scale = Math.min(Math.max(rawScale, MIN_SCALE), MAX_SCALE);
 
+    this.currentScale = scale;
     const centerY = topMargin + availableH / 2;
     this.root.scale.set(scale);
     this.root.position.set(screenW / 2, centerY);
+
+    this.updateVertexHandleMetrics();
   }
 
   public destroy(): void {
@@ -290,11 +313,27 @@ export class FractalScene {
     this.app.stage.off("pointerup", this.handleStagePointerUp);
     this.app.stage.off("pointerupoutside", this.handleStagePointerUp);
     this.app.renderer.off("resize", this.handleResize);
+    window.visualViewport?.removeEventListener("resize", this.handleResize);
 
     this.batchContainer.destroy({ texture: true, textureSource: true });
     this.emptyContainer.destroy();
     this.renderTexture.destroy(true);
     this.root.destroy({ children: true });
+  }
+
+  private updateVertexHandleMetrics(): void {
+    // Keep handles legible and comfortably tappable (~64px screen-space diameter) on phones
+    const visualScale = Math.min(Math.max(0.75 / this.currentScale, 1), 1.45);
+    const screenTouchRadius = 32;
+    const hitRadius = Math.max(
+      VERTEX_HIT_RADIUS,
+      screenTouchRadius / (this.currentScale * visualScale)
+    );
+
+    for (const handle of this.vertexHandles) {
+      handle.container.scale.set(visualScale);
+      handle.container.hitArea = new Circle(0, 0, hitRadius);
+    }
   }
 
   private handleResize = (): void => {
@@ -361,6 +400,8 @@ export class FractalScene {
       this.verticesLayer.addChild(container);
       this.vertexHandles.push({ index, container, ring, label });
     });
+
+    this.updateVertexHandleMetrics();
   }
 
   private drawVertexHandle(graphics: Graphics, color: number, active: boolean): void {

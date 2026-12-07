@@ -172,7 +172,7 @@ export class ControlsUI {
 
       <footer class="hud-bottom">
         <div class="dock glass-panel">
-          <div class="dock-group">
+          <div class="dock-group dock-playback">
             <button type="button" class="btn btn-primary" data-el="play-btn">
               ${ICONS.play}<span>Start</span>
             </button>
@@ -202,7 +202,7 @@ export class ControlsUI {
 
           <div class="dock-divider"></div>
 
-          <div class="dock-group segmented" role="group" aria-label="Fractal preset">
+          <div class="dock-group dock-presets segmented" role="group" aria-label="Fractal preset">
             ${presetButtonsHtml}
           </div>
         </div>

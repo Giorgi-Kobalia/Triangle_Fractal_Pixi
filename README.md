@@ -1,51 +1,55 @@
 # Triangle Fractal (Pixi.js)
 
-An interactive visualization of the **Sierpiński triangle**, generated with the [chaos game](https://en.wikipedia.org/wiki/Chaos_game) algorithm and rendered with [Pixi.js](https://pixijs.com/).
+An interactive **Chaos Game** fractal explorer built with **Pixi.js 8**, **TypeScript**, and **Vite** — featuring the classic **Sierpiński triangle** along with multi-vertex polygon fractals, real-time vertex dragging, slow-motion jump tracing, color blending, and PNG export.
 
 🔗 Live demo: https://giorgi-kobalia.github.io/Triangle_Fractal_Pixi/
 
 ## How it works
 
-The chaos game generates the fractal point by point:
+The chaos game generates self-similar fractals iteratively:
 
-1. Start at one vertex of the triangle.
-2. On every animation frame, pick one of the triangle's three vertices at random.
-3. Move to the midpoint between the current point and the chosen vertex, and plot a dot there.
-4. Repeat — after enough iterations, the dots trace out the Sierpiński triangle.
+1. Start from an initial point and pick one of the polygon's vertices at random (subject to the preset's selection rule).
+2. Move a fixed fraction (`ratio`) of the distance from the current point toward the chosen vertex, blend the point's color toward the vertex color, and plot a dot.
+3. Repeat — thousands of random jumps converge onto a crisp fractal attractor.
 
-Press **START** to begin plotting dots; the counter below shows progress out of the configured maximum. Press **RESET** at any time to clear the canvas and start over.
+## Features
 
-## Tech stack
+- **O(1) GPU-accelerated incremental rendering**: Uses a high-DPI Pixi.js 8 `RenderTexture` with chunked batch rendering, effortlessly plotting 100,000+ dots at 60 FPS.
+- **Interactive draggable vertices**: Grab and drag any vertex directly on the canvas to deform the attractor in real time.
+- **Chaos Game presets**:
+  - **Triangle** — Classic Sierpiński triangle (`ratio = 1/2`, any vertex)
+  - **Square** — Restricted chaos square (`ratio = 1/2`, no consecutive duplicate vertex)
+  - **Pentagon** — 5-fold pentagon fractal (`ratio = 1/2`, no consecutive duplicate vertex)
+  - **Hexagon** — Sierpiński hexagon flake (`ratio = 2/3`, any vertex)
+- **Logarithmic speed control & trace mode**: Adjust speed smoothly from `1` to `600` dots/frame (default `150/f`). At slow speeds (`≤ 15` dots/frame), an animated trace line highlights each jump from the previous point toward the chosen vertex.
+- **Playback, Instant Fill & PNG Export**: Full Start / Pause / Resume / Replay / Reset lifecycle (30,000 dots), one-click Instant Fill (`⚡`), and PNG export.
 
-- [Pixi.js](https://pixijs.com/) 8 — WebGL/WebGPU 2D rendering
-- [TypeScript](https://www.typescriptlang.org/)
-- [Vite](https://vitejs.dev/) — dev server and build tooling
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `Space` | Start / Pause / Resume / Replay |
+| `R` | Reset canvas |
+| `F` | Instant fill |
 
 ## Project structure
 
 ```
 src/
 ├── classes/
-│   └── layout.class.ts      # Scene setup, UI (button/counter), and the chaos-game tick loop
+│   ├── chaos-engine.class.ts   # Pure Chaos Game state machine & generator
+│   └── fractal-scene.class.ts  # Pixi.js 8 RenderTexture renderer & draggable vertices
 ├── functions/
-│   └── midpoint.function.ts # Midpoint calculation between two points
+│   └── geometry.ts             # Point/color interpolation & regular polygon builder
 ├── types/
-│   └── point.type.ts        # Point interface
-├── config.ts                 # Triangle vertices, dot/UI settings, scaling limits
-├── main.ts                    # Pixi app bootstrap and responsive scaling
+│   ├── point.type.ts           # Point interface
+│   └── fractal.types.ts        # Presets, palettes, trace, and engine snapshot types
+├── ui/
+│   └── controls.ts             # Glassmorphic HUD & keyboard shortcuts
+├── config.ts                   # Presets, palettes, speed/dot limits, canvas sizing
+├── main.ts                     # Pixi app bootstrap & wiring
 └── style.css
 ```
-
-The fractal's appearance and behavior can be tuned in [src/config.ts](src/config.ts):
-
-| Constant | Description |
-| --- | --- |
-| `DESIGN_SIZE` | Base width/height of the design canvas (px) |
-| `TRIANGLE_VERTICES` | Coordinates of the triangle's three corners |
-| `BUTTON_POSITION` / `AMOUNT_POSITION` | Positions of the start/reset button and the dot counter |
-| `MAX_DOTS` | Number of dots plotted before the animation stops |
-| `DOT_RADIUS` / `DOT_COLOR` | Appearance of each plotted dot |
-| `FIT_PADDING`, `MIN_SCALE`, `MAX_SCALE` | Control how the layout scales to fit the browser window |
 
 ## Getting started
 
